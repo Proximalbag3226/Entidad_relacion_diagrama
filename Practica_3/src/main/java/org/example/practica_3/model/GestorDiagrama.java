@@ -3,7 +3,7 @@ package org.example.practica_3.model;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
-import org.example.practica_3.model.Entidad;
+import java.util.stream.Collectors;
 
 public class GestorDiagrama {
 
@@ -17,42 +17,91 @@ public class GestorDiagrama {
         elementos.add(elemento);
     }
 
+    public void eliminarElemento(ElementoGrafico elemento) {
+        elementos.remove(elemento);
+        if (elemento instanceof Entidad entidadEliminada) {
+            elementos.removeIf(el ->
+                    el instanceof Relacion r &&
+                            r.getEntidadesConectadas().contains(entidadEliminada)
+            );
+        }
+    }
+
     public List<ElementoGrafico> getElementos() {
         return elementos;
     }
 
     public List<Entidad> obtenerSoloEntidades() {
-        List<Entidad> soloEntidades = new ArrayList<>();
-        for (ElementoGrafico elemento : elementos) {
-            if (elemento instanceof Entidad) {
-                Entidad entidad = (Entidad) elemento;
-                soloEntidades.add(entidad);
-            }
-        }
-        return soloEntidades;
+        return elementos.stream()
+                .filter(e -> e instanceof Entidad)
+                .map(e -> (Entidad) e)
+                .collect(Collectors.toList());
     }
 
-    public void guardarProyecto(String rutaArchivo) {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(rutaArchivo))) {
+    public List<Relacion> obtenerSoloRelaciones() {
+        return elementos.stream()
+                .filter(e -> e instanceof Relacion)
+                .map(e -> (Relacion) e)
+                .collect(Collectors.toList());
+    }
+    public void guardarProyecto(String rutaArchivo) throws IOException {
+        try (ObjectOutputStream oos = new ObjectOutputStream(
+                new FileOutputStream(rutaArchivo))) {
             oos.writeObject(elementos);
-            System.out.println("Proyecto guardado exitosamente en: " + rutaArchivo);
-        } catch (IOException e) {
-            System.err.println("Error al guardar el archivo. Verifica los permisos de disco.");
-            e.printStackTrace();
         }
     }
 
     @SuppressWarnings("unchecked")
-    public void cargarProyecto(String rutaArchivo) {
-        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(rutaArchivo))) {
+    public void cargarProyecto(String rutaArchivo) throws IOException, ClassNotFoundException {
+        try (ObjectInputStream ois = new ObjectInputStream(
+                new FileInputStream(rutaArchivo))) {
             this.elementos = (List<ElementoGrafico>) ois.readObject();
-            System.out.println("Proyecto cargado exitosamente.");
-        } catch (FileNotFoundException e) {
-            System.err.println("Error: No se encontró el archivo en la ruta especificada.");
-        } catch (IOException e) {
-            System.err.println("Error de lectura. El archivo podría estar corrupto.");
-        } catch (ClassNotFoundException e) {
-            System.err.println("Error: El archivo no corresponde a un diagrama válido.");
         }
+    }
+
+    public String exportarSQL() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("-- Generado automáticamente por Editor ER\n\n");
+
+        for (Entidad entidad : obtenerSoloEntidades()) {
+            sb.append("CREATE TABLE ").append(entidad.getNombre()).append(" (\n");
+
+            List<Atributo> atributos = entidad.getAtributos();
+            if (atributos.isEmpty()) {
+                sb.append("    id INT PRIMARY KEY\n");
+            } else {
+                for (int i = 0; i < atributos.size(); i++) {
+                    Atributo attr = atributos.get(i);
+                    sb.append("    ").append(attr.getNombre()).append(" VARCHAR(255)");
+                    if (attr.isEsLlavePrimaria()) {
+                        sb.append(" PRIMARY KEY");
+                    }
+                    if (i < atributos.size() - 1) sb.append(",");
+                    sb.append("\n");
+                }
+            }
+            sb.append(");\n\n");
+        }
+
+        for (Relacion rel : obtenerSoloRelaciones()) {
+            if ("N:M".equals(rel.getTipoCardinalidad()) &&
+                    rel.getEntidadesConectadas().size() == 2) {
+                Entidad e1 = rel.getEntidadesConectadas().get(0);
+                Entidad e2 = rel.getEntidadesConectadas().get(1);
+                sb.append("-- Tabla intermedia para relación N:M\n");
+                sb.append("CREATE TABLE ").append(rel.getNombre()).append(" (\n");
+                sb.append("    id_").append(e1.getNombre().toLowerCase())
+                        .append(" INT,\n");
+                sb.append("    id_").append(e2.getNombre().toLowerCase())
+                        .append(" INT,\n");
+                sb.append("    PRIMARY KEY (id_")
+                        .append(e1.getNombre().toLowerCase())
+                        .append(", id_")
+                        .append(e2.getNombre().toLowerCase())
+                        .append(")\n");
+                sb.append(");\n\n");
+            }
+        }
+        return sb.toString();
     }
 }

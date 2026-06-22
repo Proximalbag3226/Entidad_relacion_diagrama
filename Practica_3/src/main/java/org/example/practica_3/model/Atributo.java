@@ -1,7 +1,9 @@
 package org.example.practica_3.model;
-import org.example.practica_3.model.ElementoGrafico;
 
 public class Atributo extends ElementoGrafico {
+
+    private static final long serialVersionUID = 1L;
+
     private boolean esLlavePrimaria;
 
     public Atributo(String nombre, double x, double y, boolean esLlavePrimaria) {
@@ -9,11 +11,6 @@ public class Atributo extends ElementoGrafico {
         this.esLlavePrimaria = esLlavePrimaria;
     }
 
-    public boolean isEsLlavePrimaria() {
-        return esLlavePrimaria;
-    }
-
-    public void setEsLlavePrimaria(boolean esLlavePrimaria) {
-        this.esLlavePrimaria = esLlavePrimaria;
-    }
+    public boolean isEsLlavePrimaria()              { return esLlavePrimaria; }
+    public void setEsLlavePrimaria(boolean valor)   { this.esLlavePrimaria = valor; }
 }
